@@ -1,0 +1,56 @@
+@import "tailwindcss";
+
+@theme inline {
+  --color-alabaster: #faf9f6;
+  --color-pine: #143d2b;
+  --color-pine-light: #1b4332;
+  --color-evergreen: #0d241a;
+  --color-harvest: #d97706;
+  --color-harvest-dark: #b45309;
+  --color-ink: #1e293b;
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+}
+
+/* Lightweight, GPU-friendly animations (transform/opacity only) */
+@theme {
+  --animate-rise: rise 0.8s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  --animate-fade-up: fade-up 0.7s ease-out both;
+  --animate-fade-in: fade-in 0.35s ease-out both;
+  --animate-float: float 9s ease-in-out infinite;
+  --animate-float-reverse: float 13s ease-in-out infinite reverse;
+  --animate-sway: sway 7s ease-in-out infinite;
+
+  @keyframes rise {
+    from { transform: translate3d(0, 24px, 0); }
+    to { transform: none; }
+  }
+  @keyframes fade-up {
+    from { opacity: 0; transform: translate3d(0, 18px, 0); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes fade-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  @keyframes float {
+    0%, 100% { transform: translate3d(0, 0, 0); }
+    50% { transform: translate3d(0, -22px, 0); }
+  }
+  @keyframes sway {
+    0%, 100% { transform: rotate(-5deg); }
+    50% { transform: rotate(5deg); }
+  }
+}
+
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: 5rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after {
+    animation: none !important;
+    transition-duration: 0.01ms !important;
+  }
+}
