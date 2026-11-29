@@ -2,9 +2,10 @@
 
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { CalendarDays, ChevronDown, Mail, MapPin, Phone, RefreshCw, Search, Trash2, X } from "lucide-react";
-import { deleteQuote, setQuoteStatus } from "@/app/admin/actions";
+import { BadgeCheck, CalendarDays, ChevronDown, Loader2, Mail, MapPin, Phone, RefreshCw, Search, Send, Trash2, X } from "lucide-react";
+import { createReviewInvite, deleteQuote, setQuoteStatus } from "@/app/admin/actions";
 import { siteConfig } from "@/config/siteConfig";
+import { buildReviewMessage } from "@/config/reviewConfig";
 import { useToast } from "@/components/admin/ToastProvider";
 import ConfirmButton from "@/components/admin/ConfirmButton";
 
@@ -23,6 +24,17 @@ const URGENCY_RANK = { emergency: 0, "this-week": 1, "two-weeks": 2, flexible: 3
 const urgencyLabel = (v) => siteConfig.urgencyOptions.find((u) => u.value === v)?.label ?? v;
 const fmt = (iso) => new Date(iso).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" });
 const initials = (n) => n.split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase();
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true; } catch {}
+  try {
+    const ta = document.createElement("textarea");
+    ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.appendChild(ta); ta.select();
+    const ok = document.execCommand("copy");
+    ta.remove();
+    return ok;
+  } catch { return false; }
+}
 const ctl = "h-11 rounded-lg border border-slate-300 bg-white px-3 text-sm font-medium text-slate-700 transition-colors hover:border-slate-400 focus:border-pine focus:outline-none focus:ring-2 focus:ring-pine/20";
 
 export default function QuotesManager({ quotes }) {
@@ -39,10 +51,13 @@ export default function QuotesManager({ quotes }) {
   const [sort, setSort] = useState("newest");
   const [limit, setLimit] = useState(20);
   const [open, setOpen] = useState(null);
+  const [reviewOv, setReviewOv] = useState({});
+  const [busyId, setBusyId] = useState(null);
+  const [panel, setPanel] = useState(null); // { id, text } — fallback when clipboard is blocked
 
   const items = useMemo(
-    () => quotes.filter((x) => !removed.has(x.id)).map((x) => ({ ...x, status: overrides[x.id] ?? x.status })),
-    [quotes, overrides, removed]
+    () => quotes.filter((x) => !removed.has(x.id)).map((x) => ({ ...x, status: overrides[x.id] ?? x.status, reviewState: reviewOv[x.id] ?? x.reviewState })),
+    [quotes, overrides, removed, reviewOv]
   );
   const counts = useMemo(() => {
     const c = { All: items.length, New: 0, Contacted: 0, Completed: 0 };
@@ -94,6 +109,22 @@ export default function QuotesManager({ quotes }) {
         toast("Could not delete request", "error");
       }
     });
+  }
+
+  async function requestReview(x) {
+    setBusyId(x.id);
+    const res = await createReviewInvite(x.id).catch(() => null);
+    setBusyId(null);
+    if (!res?.ok) { toast(res?.error || "Could not create the review link", "error"); return; }
+    const link = `${window.location.origin}/review/${res.token}`;
+    const text = buildReviewMessage({ fullName: x.fullName, service: x.service, link });
+    setReviewOv((o) => ({ ...o, [x.id]: "requested" }));
+    if (await copyText(text)) {
+      toast("Review request message copied — paste it to your customer");
+    } else {
+      setPanel({ id: x.id, text });
+      toast("Couldn't copy automatically — copy the message below", "error");
+    }
   }
 
   const tabs = [
@@ -196,7 +227,11 @@ export default function QuotesManager({ quotes }) {
                       <span className="flex items-center gap-1"><CalendarDays className="h-4 w-4" aria-hidden="true" /><time suppressHydrationWarning dateTime={x.createdAt}>{fmt(x.createdAt)}</time></span>
                     </div>
                   </div>
-                  <span className={`rounded-full border px-3 py-1 text-xs font-bold ${BADGE[x.status]}`}>{x.status}</span>
+                  <div className="flex flex-col items-end gap-1.5">
+                    <span className={`rounded-full border px-3 py-1 text-xs font-bold ${BADGE[x.status]}`}>{x.status}</span>
+                    {x.status === "Completed" && x.reviewState === "requested" && <span className="rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-800">Review requested</span>}
+                    {x.reviewState === "received" && <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-800"><BadgeCheck className="h-3.5 w-3.5" aria-hidden="true" />Review received</span>}
+                  </div>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 bg-slate-50/70 px-4 py-3 sm:px-5">
@@ -221,6 +256,18 @@ export default function QuotesManager({ quotes }) {
                   >
                     Details <ChevronDown className={`h-4 w-4 transition-transform duration-300 ${expanded ? "rotate-180" : ""}`} aria-hidden="true" />
                   </button>
+                  {x.status === "Completed" && x.reviewState !== "received" && (
+                    <button
+                      type="button"
+                      disabled={busyId === x.id}
+                      onClick={() => requestReview(x)}
+                      title="Creates a one-time link (valid 30 days) and copies a ready-to-send message"
+                      className="flex min-h-9 items-center gap-1.5 rounded-lg border border-harvest bg-gradient-to-r from-harvest to-amber-400 px-3 text-sm font-bold text-ink shadow-sm transition-all hover:-translate-y-0.5 hover:from-harvest-dark hover:to-harvest-dark hover:text-white active:translate-y-0 disabled:opacity-60"
+                    >
+                      {busyId === x.id ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Send className="h-4 w-4" aria-hidden="true" />}
+                      {x.reviewState === "requested" ? "Request Review Again" : "Request Review"}
+                    </button>
+                  )}
                   <span className="ml-auto">
                     <ConfirmButton
                       onConfirm={() => remove(x.id)}
@@ -230,6 +277,17 @@ export default function QuotesManager({ quotes }) {
                     </ConfirmButton>
                   </span>
                 </div>
+
+                {panel?.id === x.id && (
+                  <div className="animate-fade-in space-y-2 border-t border-slate-100 bg-amber-50/60 p-4 sm:p-5">
+                    <p className="text-sm font-semibold text-ink">Copy this message and send it to {x.fullName.split(/\s+/)[0]}:</p>
+                    <textarea readOnly rows={9} value={panel.text} onFocus={(e) => e.target.select()} className="w-full rounded-lg border border-slate-300 bg-white p-3 text-sm" />
+                    <div className="flex gap-2">
+                      <button type="button" onClick={async () => { if (await copyText(panel.text)) { toast("Copied"); setPanel(null); } else toast("Press Ctrl/Cmd + C to copy", "error"); }} className="min-h-9 rounded-lg bg-pine px-4 text-sm font-bold text-white active:bg-pine-light">Copy</button>
+                      <button type="button" onClick={() => setPanel(null)} className="min-h-9 rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50">Close</button>
+                    </div>
+                  </div>
+                )}
 
                 {expanded && (
                   <div className="animate-fade-in border-t border-slate-100 p-4 text-sm sm:p-5">

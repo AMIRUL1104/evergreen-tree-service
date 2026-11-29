@@ -5,18 +5,21 @@ import { CheckCircle2, Loader2, X } from "lucide-react";
 import { submitReview } from "@/app/actions";
 import { siteConfig } from "@/config/siteConfig";
 import { btnOutline, btnPrimary, input } from "@/lib/ui";
+import StarPicker from "@/components/StarPicker";
 
-function Field({ label, htmlFor, error, children }) {
+function Field({ label, htmlFor, error, hint, children }) {
   return (
     <div>
-      <label htmlFor={htmlFor} className="mb-1.5 block text-sm font-semibold">{label}</label>
+      <label htmlFor={htmlFor} className="mb-1.5 block text-sm font-semibold">
+        {label} {hint && <span className="font-normal text-slate-500">{hint}</span>}
+      </label>
       {children}
       {error && <p className="mt-1 text-sm font-medium text-red-700" role="alert">{error}</p>}
     </div>
   );
 }
 
-export default function ReviewModal() {
+export default function ReviewModal({ buttonClassName = btnOutline, label = "Write a Review" }) {
   const ref = useRef(null);
   const uid = useId();
   const id = (n) => `${uid}-${n}`;
@@ -27,8 +30,8 @@ export default function ReviewModal() {
 
   return (
     <>
-      <button type="button" className={btnOutline} onClick={() => ref.current?.showModal()}>
-        Leave a Review
+      <button type="button" className={buttonClassName} onClick={() => ref.current?.showModal()}>
+        {label}
       </button>
 
       <dialog
@@ -37,7 +40,7 @@ export default function ReviewModal() {
         onClick={(ev) => ev.target === ref.current && close()}
         className="m-auto w-[calc(100%-2rem)] max-w-lg rounded-2xl border-2 border-pine p-0 text-ink backdrop:bg-evergreen/70"
       >
-        <div className="max-h-[85vh] overflow-y-auto p-5 sm:p-6">
+        <div className="max-h-[88vh] overflow-y-auto p-5 sm:p-6">
           <div className="flex items-start justify-between gap-4">
             <h2 id={id("title")} className="text-xl font-extrabold text-pine">Share Your Experience</h2>
             <button type="button" onClick={close} aria-label="Close" className="flex h-10 w-10 items-center justify-center rounded-lg border-2 border-slate-300 active:bg-slate-100">
@@ -65,21 +68,22 @@ export default function ReviewModal() {
                   <input id={id("city")} name="city" required defaultValue={v.city ?? ""} className={input} />
                 </Field>
               </div>
-              <div className="grid gap-4 sm:grid-cols-2">
-                <Field label="Service" htmlFor={id("service")} error={e.service}>
-                  <select id={id("service")} name="service" required defaultValue={v.service ?? ""} className={input}>
-                    <option value="" disabled>Select…</option>
-                    {siteConfig.reviewServiceOptions.map((s) => <option key={s}>{s}</option>)}
-                  </select>
-                </Field>
-                <Field label="Rating" htmlFor={id("rating")} error={e.rating}>
-                  <select id={id("rating")} name="rating" defaultValue={v.rating ?? 5} className={input}>
-                    {[5, 4, 3, 2, 1].map((n) => <option key={n} value={n}>{"★".repeat(n)} ({n})</option>)}
-                  </select>
-                </Field>
+              <Field label="Service" htmlFor={id("service")} error={e.service}>
+                <select id={id("service")} name="service" required defaultValue={v.service ?? ""} className={input}>
+                  <option value="" disabled>Select…</option>
+                  {siteConfig.reviewServiceOptions.map((s) => <option key={s}>{s}</option>)}
+                </select>
+              </Field>
+              <div>
+                <p className="mb-1 text-sm font-semibold">Your Rating</p>
+                <StarPicker defaultValue={v.rating ?? 5} />
+                {e.rating && <p className="mt-1 text-sm font-medium text-red-700" role="alert">{e.rating}</p>}
               </div>
               <Field label="Your Review" htmlFor={id("text")} error={e.text}>
                 <textarea id={id("text")} name="text" rows={4} required minLength={10} maxLength={1000} defaultValue={v.text ?? ""} className={input} />
+              </Field>
+              <Field label="Email" hint="(optional — never shown publicly)" htmlFor={id("email")} error={e.email}>
+                <input id={id("email")} name="email" type="email" autoComplete="email" defaultValue={v.email ?? ""} className={input} />
               </Field>
               {state.message && <p className="rounded-lg border-2 border-red-300 bg-red-50 p-3 text-sm font-medium text-red-800" role="alert">{state.message}</p>}
               <button type="submit" disabled={pending} className={`${btnPrimary} w-full`}>

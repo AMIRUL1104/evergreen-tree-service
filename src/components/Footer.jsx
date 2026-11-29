@@ -19,7 +19,7 @@ export default function Footer() {
         <div>
           <h3 className="font-bold text-white">Quick Links</h3>
           <ul className="mt-3 space-y-2 text-sm">
-            {siteConfig.nav.map((l) => (
+            {[...siteConfig.nav, { label: "Reviews", href: "/reviews" }].map((l) => (
               <li key={l.href}><Link href={l.href} className="underline-offset-4 hover:underline">{l.label}</Link></li>
             ))}
           </ul>

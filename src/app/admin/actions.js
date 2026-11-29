@@ -9,6 +9,8 @@ import { cloudinaryConfigured, deleteImage, isOwnImage, signUpload } from "@/lib
 import { siteConfig } from "@/config/siteConfig";
 import Quote from "@/models/Quote";
 import Review from "@/models/Review";
+import ReviewInvite from "@/models/ReviewInvite";
+import { hashToken, INVITE_DAYS, newToken } from "@/lib/reviews";
 import Work from "@/models/Work";
 
 const STATUSES = ["New", "Contacted", "Completed"];
@@ -58,6 +60,38 @@ export async function deleteQuote(id) {
   } catch (err) {
     console.error("[deleteQuote]", err.message);
     return bad("Database error.");
+  }
+}
+
+/** Creates a fresh one-time review link for a COMPLETED job. Returns the raw token once. */
+export async function createReviewInvite(quoteId) {
+  await requireAdmin();
+  if (!validId(quoteId)) return bad("Invalid request.");
+  try {
+    await connectDB();
+    const quote = await Quote.findById(quoteId).lean();
+    if (!quote) return bad("Request not found.");
+    if (quote.status !== "Completed") return bad("Mark the job as Completed first.");
+    if (await ReviewInvite.exists({ quoteId, usedAt: { $ne: null } })) {
+      return bad("A review was already received for this job.");
+    }
+    const now = new Date();
+    // Only the newest link stays valid.
+    await ReviewInvite.updateMany({ quoteId, usedAt: null, expiresAt: { $gt: now } }, { $set: { expiresAt: now } });
+    const token = newToken();
+    await ReviewInvite.create({
+      tokenHash: hashToken(token),
+      quoteId,
+      name: quote.fullName,
+      service: quote.service,
+      city: quote.cityZip,
+      expiresAt: new Date(now.getTime() + INVITE_DAYS * 24 * 60 * 60 * 1000),
+    });
+    revalidatePath("/admin", "layout");
+    return { ok: true, token, days: INVITE_DAYS };
+  } catch (err) {
+    console.error("[createReviewInvite]", err.message);
+    return bad("Could not create the review link.");
   }
 }
 

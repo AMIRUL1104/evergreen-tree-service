@@ -19,9 +19,17 @@ Next.js 15 (App Router) • JavaScript only • Tailwind CSS v4 • MongoDB (Mon
 
 ## Admin panel (`/admin`)
 - **Quote Requests** — client-side search, filter (status / service / urgency), sort, status change, delete.
-- **Customer Reviews** — search, filter (status / rating), sort, approve / hide / delete.
+- **Customer Reviews** — search, filter (status / rating / source), sort, approve / hide / delete. Shows Verified badge + private email.
+- **Request Review** (on a *Completed* quote) — creates a one-time link (valid 30 days) and copies a ready-to-send message to the clipboard. Send it via whatever channel you used with the customer (SMS, WhatsApp, email). Reviews submitted through it get a **Verified Customer** badge.
 - **Recent Work** — add / edit / delete before & after projects. Photos upload straight from the browser to Cloudinary (signed upload), then appear on `/` and `/gallery`.
   Until the first project is added, the site shows the placeholder items from `siteConfig.gallery`.
+
+## Reviews
+- `/reviews` — all approved reviews (summary, filters, sort). Anyone can write a review, **no account needed**; email is optional and never shown.
+- `/review/<token>` — private one-time link for verified reviews. Only a hash of the token is stored.
+- Home page: reviews carousel (6 per page on desktop) and recent-work carousel (3 visible on desktop, 1 on mobile), both swipeable, with buttons and auto-play.
+- Text of the review message and the verification disclosure: `src/config/reviewConfig.js`.
+- Moderation is for spam/abuse only — do not hide reviews because they are critical (FTC rule / EU Omnibus).
 
 ## Reusing for a new client
 - Edit **`src/config/siteConfig.js`** (name, phone, city, services, FAQs, areas, hours, stats).

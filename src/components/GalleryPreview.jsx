@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { btnOutline, container, sectionPad } from "@/lib/ui";
 import BeforeAfter from "@/components/BeforeAfter";
+import Carousel from "@/components/Carousel";
 import Reveal from "@/components/Reveal";
 import SectionTitle from "@/components/SectionTitle";
 
@@ -14,11 +15,11 @@ export default function GalleryPreview({ works }) {
           title="Recent Work: Before & After"
           text="Real jobs, real transformations from homes in your area."
         />
-        <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-          {works.slice(0, 4).map((g, i) => (
-            <Reveal key={g.id} delay={i * 90}><BeforeAfter item={g} /></Reveal>
-          ))}
-        </div>
+        <Reveal className="mt-12">
+          <Carousel layout="works" label="Recent work">
+            {works.slice(0, 6).map((g) => <BeforeAfter key={g.id} item={g} />)}
+          </Carousel>
+        </Reveal>
         <div className="mt-10 text-center">
           <Link href="/gallery" className={btnOutline}>
             View Full Gallery <ArrowRight className="h-5 w-5" aria-hidden="true" />

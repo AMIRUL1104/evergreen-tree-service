@@ -3,6 +3,8 @@
 import connectDB from "@/lib/mongodb";
 import Quote from "@/models/Quote";
 import Review from "@/models/Review";
+import ReviewInvite from "@/models/ReviewInvite";
+import { hashToken, TOKEN_RE } from "@/lib/reviews";
 import { siteConfig } from "@/config/siteConfig";
 
 const clean = (v, max = 200) => String(v ?? "").trim().slice(0, max);
@@ -57,6 +59,7 @@ export async function submitQuote(_prev, formData) {
   }
 }
 
+/** Open review (anyone, no account). Saved as UNVERIFIED + pending moderation. */
 export async function submitReview(_prev, formData) {
   if (clean(formData.get("website"))) return { ok: true };
 
@@ -66,6 +69,7 @@ export async function submitReview(_prev, formData) {
     service: clean(formData.get("service"), 100),
     rating: Number(formData.get("rating")),
     text: clean(formData.get("text"), 1000),
+    email: clean(formData.get("email"), 150).toLowerCase(),
   };
 
   const errors = {};
@@ -74,6 +78,7 @@ export async function submitReview(_prev, formData) {
   if (!siteConfig.reviewServiceOptions.includes(values.service)) errors.service = "Choose a service.";
   if (!Number.isInteger(values.rating) || values.rating < 1 || values.rating > 5) errors.rating = "Choose a rating.";
   if (values.text.length < 10) errors.text = "Please write at least 10 characters.";
+  if (values.email && !EMAIL_RE.test(values.email)) errors.email = "Enter a valid email or leave it empty.";
 
   if (Object.keys(errors).length) {
     return { ok: false, errors, values, message: "Please fix the highlighted fields." };
@@ -81,10 +86,68 @@ export async function submitReview(_prev, formData) {
 
   try {
     await connectDB();
-    await Review.create({ ...values, approved: false });
+    await Review.create({ ...values, approved: false, verified: false, source: "open" });
     return { ok: true };
   } catch (err) {
     console.error("[submitReview]", err.message);
     return { ok: false, values, message: "Could not save your review. Please try again later." };
+  }
+}
+
+/** Review via a one-time personal link → saved as VERIFIED (still pending moderation). */
+export async function submitInvitedReview(_prev, formData) {
+  if (clean(formData.get("website"))) return { ok: true };
+
+  const token = clean(formData.get("token"), 80);
+  const values = {
+    name: clean(formData.get("name"), 80),
+    city: clean(formData.get("city"), 80),
+    rating: Number(formData.get("rating")),
+    text: clean(formData.get("text"), 1000),
+    email: clean(formData.get("email"), 150).toLowerCase(),
+  };
+
+  const errors = {};
+  if (values.name.length < 2) errors.name = "Please enter your name.";
+  if (values.city.length < 2) errors.city = "Please enter your city.";
+  if (!Number.isInteger(values.rating) || values.rating < 1 || values.rating > 5) errors.rating = "Choose a rating.";
+  if (values.text.length < 10) errors.text = "Please write at least 10 characters.";
+  if (values.email && !EMAIL_RE.test(values.email)) errors.email = "Enter a valid email or leave it empty.";
+  if (Object.keys(errors).length) {
+    return { ok: false, errors, values, message: "Please fix the highlighted fields." };
+  }
+  if (!TOKEN_RE.test(token)) return { ok: false, values, message: "This review link is not valid." };
+
+  try {
+    await connectDB();
+    const now = new Date();
+    // Atomic one-time use: only one request can flip usedAt from null.
+    const invite = await ReviewInvite.findOneAndUpdate(
+      { tokenHash: hashToken(token), usedAt: null, expiresAt: { $gt: now } },
+      { $set: { usedAt: now } }
+    );
+    if (!invite) return { ok: false, values, message: "This review link has expired or was already used." };
+
+    try {
+      await Review.create({
+        name: values.name,
+        city: values.city,
+        service: invite.service,
+        rating: values.rating,
+        text: values.text,
+        email: values.email,
+        approved: false,
+        verified: true,
+        source: "invited",
+        quoteId: invite.quoteId,
+      });
+      return { ok: true };
+    } catch (err) {
+      await ReviewInvite.updateOne({ _id: invite._id }, { $set: { usedAt: null } }); // let them retry
+      throw err;
+    }
+  } catch (err) {
+    console.error("[submitInvitedReview]", err.message);
+    return { ok: false, values, message: "Could not save your review. Please try again." };
   }
 }

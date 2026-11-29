@@ -1,6 +1,7 @@
 import connectDB from "@/lib/mongodb";
 import Quote from "@/models/Quote";
 import Review from "@/models/Review";
+import ReviewInvite from "@/models/ReviewInvite";
 import Work from "@/models/Work";
 
 const iso = (d) => (d ? new Date(d).toISOString() : "");
@@ -13,9 +14,20 @@ export async function getQuotes() {
   try {
     await connectDB();
     const docs = await Quote.find().sort({ createdAt: -1 }).limit(1000).lean();
+    const invites = await ReviewInvite.find({ quoteId: { $in: docs.map((d) => d._id) } })
+      .select("quoteId usedAt expiresAt")
+      .lean();
+    const now = Date.now();
+    const reviewState = {};
+    for (const inv of invites) {
+      const k = String(inv.quoteId);
+      if (inv.usedAt) reviewState[k] = "received";
+      else if (reviewState[k] !== "received" && new Date(inv.expiresAt).getTime() > now) reviewState[k] = "requested";
+    }
     return {
       error: null,
       data: docs.map((d) => ({
+        reviewState: reviewState[String(d._id)] ?? "none",
         id: String(d._id),
         fullName: d.fullName,
         phone: d.phone,
@@ -47,6 +59,8 @@ export async function getReviews() {
         service: d.service,
         text: d.text,
         rating: d.rating,
+        email: d.email || "",
+        verified: Boolean(d.verified),
         approved: Boolean(d.approved),
         createdAt: iso(d.createdAt),
       })),

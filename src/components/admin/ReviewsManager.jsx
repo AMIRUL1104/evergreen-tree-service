@@ -1,11 +1,12 @@
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
-import { CheckCircle2, EyeOff, Search, Trash2, X } from "lucide-react";
+import { BadgeCheck, CheckCircle2, EyeOff, Mail, Search, Trash2, X } from "lucide-react";
 import { deleteReview, setReviewApproved } from "@/app/admin/actions";
 import { useToast } from "@/components/admin/ToastProvider";
 import ConfirmButton from "@/components/admin/ConfirmButton";
 import Stars from "@/components/Stars";
+import Avatar from "@/components/Avatar";
 
 const fmt = (iso) => new Date(iso).toLocaleDateString("en-US", { dateStyle: "medium" });
 const ctl = "h-11 rounded-lg border border-slate-300 bg-white px-3 text-sm font-medium text-slate-700 transition-colors hover:border-slate-400 focus:border-pine focus:outline-none focus:ring-2 focus:ring-pine/20";
@@ -19,6 +20,7 @@ export default function ReviewsManager({ reviews }) {
   const [q, setQ] = useState("");
   const [status, setStatus] = useState("All");
   const [rating, setRating] = useState("All");
+  const [source, setSource] = useState("All");
   const [sort, setSort] = useState("newest");
   const [limit, setLimit] = useState(18);
 
@@ -37,6 +39,7 @@ export default function ReviewsManager({ reviews }) {
       (r) =>
         (status === "All" || (status === "Approved") === r.approved) &&
         (rating === "All" || r.rating === Number(rating)) &&
+        (source === "All" || (source === "Verified") === r.verified) &&
         (!term || [r.name, r.city, r.service, r.text].join(" ").toLowerCase().includes(term))
     );
     const by = {
@@ -46,10 +49,10 @@ export default function ReviewsManager({ reviews }) {
       low: (a, b) => a.rating - b.rating || b.createdAt.localeCompare(a.createdAt),
     };
     return list.sort(by[sort]);
-  }, [items, q, status, rating, sort]);
+  }, [items, q, status, rating, source, sort]);
 
-  const filtersOn = q || status !== "All" || rating !== "All";
-  const reset = () => { setQ(""); setStatus("All"); setRating("All"); setLimit(18); };
+  const filtersOn = q || status !== "All" || rating !== "All" || source !== "All";
+  const reset = () => { setQ(""); setStatus("All"); setRating("All"); setSource("All"); setLimit(18); };
   const on = (setter) => (e) => { setter(e.target.value); setLimit(18); };
 
   function toggle(id, next) {
@@ -95,7 +98,12 @@ export default function ReviewsManager({ reviews }) {
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
           <input type="search" value={q} onChange={on(setQ)} placeholder="Search name, city, service, review text…" aria-label="Search reviews" className={`${ctl} w-full pl-9`} />
         </div>
-        <div className="grid grid-cols-2 gap-2 lg:flex">
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:flex">
+          <select aria-label="Source" value={source} onChange={on(setSource)} className={ctl}>
+            <option value="All">All sources</option>
+            <option value="Verified">Verified customers</option>
+            <option value="Open">Open (unverified)</option>
+          </select>
           <select aria-label="Rating" value={rating} onChange={on(setRating)} className={ctl}>
             <option value="All">Any rating</option>
             {[5, 4, 3, 2, 1].map((n) => <option key={n} value={n}>{n} stars</option>)}
@@ -134,7 +142,16 @@ export default function ReviewsManager({ reviews }) {
                 </span>
               </div>
               <p className="mt-3 flex-1 whitespace-pre-wrap text-sm text-slate-700">&ldquo;{r.text}&rdquo;</p>
-              <p className="mt-4 text-sm text-slate-600"><strong className="text-ink">{r.name}</strong> • {r.city}</p>
+              <div className="mt-4 flex items-center gap-3">
+                <Avatar name={r.name} />
+                <div className="min-w-0 text-sm">
+                  <p className="text-slate-600"><strong className="text-ink">{r.name}</strong> • {r.city}</p>
+                  {r.verified
+                    ? <span className="mt-0.5 inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-bold text-emerald-800"><BadgeCheck className="h-3.5 w-3.5" aria-hidden="true" />Verified Customer</span>
+                    : <span className="mt-0.5 inline-block rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600">Unverified (open form)</span>}
+                </div>
+              </div>
+              {r.email && <p className="mt-2 flex items-center gap-1 break-all text-xs text-slate-500"><Mail className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />{r.email} <span className="text-slate-400">(private)</span></p>}
               <p className="text-xs text-slate-500">{r.service} • <time suppressHydrationWarning dateTime={r.createdAt}>{fmt(r.createdAt)}</time></p>
               <div className="mt-4 flex flex-wrap items-center gap-2">
                 {r.approved ? (
