@@ -12,6 +12,10 @@ export const metadata = {
 export default async function ContactPage({ searchParams }) {
   const { service } = await searchParams;
   const defaultService = siteConfig.services.some((s) => s.slug === service) ? service : "";
+  const place = `${siteConfig.city}, ${siteConfig.state}`;
+  // Keyless Google Maps embed of the service area. Override with siteConfig.mapEmbedUrl if needed.
+  const mapSrc = siteConfig.mapEmbedUrl || `https://www.google.com/maps?q=${encodeURIComponent(place)}&z=10&output=embed`;
+  const mapLink = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place)}`;
 
   return (
     <>
@@ -47,15 +51,22 @@ export default async function ContactPage({ searchParams }) {
             </div>
 
             <div className={`${card} overflow-hidden`}>
-              {siteConfig.mapEmbedUrl ? (
-                <iframe src={siteConfig.mapEmbedUrl} title="Service area map" loading="lazy" className="aspect-[4/3] w-full border-0" referrerPolicy="no-referrer-when-downgrade" />
-              ) : (
-                <div className="flex aspect-[4/3] flex-col items-center justify-center gap-2 bg-slate-100 p-4 text-center text-sm font-semibold text-slate-600">
-                  <MapPin className="h-8 w-8 text-pine" aria-hidden="true" />
-                  Service area map placeholder
-                  <span className="font-normal">Set mapEmbedUrl in siteConfig.js</span>
-                </div>
-              )}
+              <iframe
+                src={mapSrc}
+                title={`Service area map — ${place}`}
+                loading="lazy"
+                className="aspect-[4/3] w-full border-0"
+                referrerPolicy="no-referrer-when-downgrade"
+                allowFullScreen
+              />
+              <div className="flex items-center justify-between gap-3 border-t border-slate-200 p-4 text-sm">
+                <span className="flex items-center gap-2 font-semibold text-pine">
+                  <MapPin className="h-4 w-4" aria-hidden="true" /> Serving {place} &amp; nearby
+                </span>
+                <a href={mapLink} target="_blank" rel="noopener noreferrer" className="font-bold text-harvest-dark underline underline-offset-4">
+                  Open map
+                </a>
+              </div>
             </div>
           </aside>
         </div>

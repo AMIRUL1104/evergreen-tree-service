@@ -1,4 +1,5 @@
 import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
 import { createHash, createHmac, timingSafeEqual } from "crypto";
 
 const COOKIE = "admin_session";
@@ -50,4 +51,9 @@ export async function isAdmin() {
 /** Call at the top of EVERY admin server action. */
 export async function requireAdmin() {
   if (!(await isAdmin())) throw new Error("Unauthorized");
+}
+
+/** Call at the top of every protected admin PAGE. */
+export async function assertAdminPage() {
+  if (!(await isAdmin())) redirect("/admin");
 }

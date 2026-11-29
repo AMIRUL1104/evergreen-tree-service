@@ -12,3 +12,5 @@ export const input =
   "w-full min-h-12 rounded-lg border-2 border-slate-300 bg-white px-3.5 py-3 text-base text-ink placeholder:text-slate-500 focus:border-pine focus:outline-none focus:ring-2 focus:ring-pine/25";
 export const container = "mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8";
 export const sectionPad = "py-16 sm:py-20";
+export const inputGlass =
+  "w-full min-h-12 rounded-lg border border-white/30 bg-white/10 px-3.5 py-3 text-base text-white placeholder:text-white/60 transition-colors focus:border-harvest focus:bg-white/15 focus:outline-none focus:ring-2 focus:ring-harvest/40 [&>option]:bg-white [&>option]:text-ink [&:-webkit-autofill]:[-webkit-text-fill-color:#fff] [&:-webkit-autofill]:shadow-[inset_0_0_0_1000px_rgba(20,61,43,0.95)]";
